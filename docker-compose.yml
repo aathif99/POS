@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:15-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run setup.bat}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U shop"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  pos:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env.docker
+    environment:
+      DATABASE_URL: postgresql://shop:${DB_PASSWORD}@db:5432/shop
+      HOST: 0.0.0.0
+    command: ["sh","-c","npm run migrate && npm start"]
+    volumes:
+      - ./backups:/shop/backups
+    ports:
+      - "${BIND_IP:-127.0.0.1}:3000:3000"
+volumes:
+  pgdata:
